@@ -22,7 +22,8 @@ Contexto del proyecto para Claude Code. Lo comparten Santi y Gabi, los dos desar
 - Verificado: `tsc` y `expo lint` sin errores, la versión web compila completa, y el login se probó en el navegador (PC y celular).
 - **Base de datos ya creada en Supabase.** La migración inicial se ejecutó a mano desde el SQL Editor el 26/11/2026; quedaron 10 tablas con RLS, 27 políticas y el bucket privado `pet-files`.
 - Santi ya está registrado como **admin** (fue el primer usuario).
-- **Falta:** probar con datos reales todas las pantallas que leen o escriben en la base (todavía nadie cargó clientes, mascotas ni turnos), y publicar la versión web.
+- **Falta:** probar con datos reales todas las pantallas que leen o escriben en la base (todavía nadie cargó clientes, mascotas ni turnos).
+- **Web publicada** en Firebase Hosting: https://veterinaria-gestion-app.web.app (proyecto `veterinaria-gestion-app`, plan gratis, en la cuenta de Santi).
 
 ## Supabase
 
@@ -41,7 +42,7 @@ Contexto del proyecto para Claude Code. Lo comparten Santi y Gabi, los dos desar
 
 - **Expo SDK 58 + React Native + TypeScript**, con **Expo Router** (rutas en `src/app/`). Una sola base de código para Android, iOS y web. La web se usa en la PC del mostrador, así que todas las pantallas tienen que funcionar bien en pantalla grande y en celular.
 - **Supabase**: Postgres, Auth (email + contraseña), Storage (estudios en PDF, Excel e imágenes) y RLS para los permisos. Se usa directamente con `@supabase/supabase-js`, sin servidor propio.
-- La web se exporta como SPA (`web.output: "single"` en `app.json`), así que se puede alojar en cualquier hosting estático (Firebase Hosting, Vercel).
+- La web se exporta como SPA (`web.output: "single"` en `app.json`), y se publica en **Firebase Hosting** (`firebase.json` + `.firebaserc`). Para publicar: `npx expo export -p web` y después `firebase deploy --only hosting`. No agregar `node_modules` al `ignore` de `firebase.json`: las fuentes se sirven desde `dist/assets/node_modules/` y sin ellas la app queda en blanco.
 - Antes de usar una API de Expo, React Native o Supabase, consultar la documentación actual con Context7. Expo cambia mucho entre versiones (ver AGENTS.md).
 
 ## Estructura del código
@@ -155,7 +156,7 @@ Antes de abrir un PR: `npx tsc --noEmit` y `npx expo lint` tienen que pasar sin 
 1. Generar los tipos (`npx supabase login` una vez y después `npm run gen:types`) y usarlos en `createClient<Database>`.
 2. Cargar datos de prueba y recorrer todas las pantallas con la base real (incluido el modo sin internet).
 3. Mergear los PR en `develop`.
-4. Publicar la versión web (Firebase Hosting o Vercel) y configurar ahí la *Site URL* de Supabase Auth, para que funcione "Olvidé mi contraseña".
+4. Configurar en Supabase Auth la *Site URL* `https://veterinaria-gestion-app.web.app`, para que funcione "Olvidé mi contraseña".
 5. Más adelante: carga de datos sin internet (cola de cambios), WhatsApp automático, inventario y stock.
 
 ## Requerimientos completos
