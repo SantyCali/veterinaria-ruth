@@ -47,3 +47,6 @@ npm-debug.*
 yarn-debug.*
 yarn-error.*
 *.tsbuildinfo
+
+# Caché de Firebase CLI
+.firebase/
