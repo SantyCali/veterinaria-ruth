@@ -29,6 +29,7 @@ Contexto del proyecto para Claude Code. Lo comparten Santi y Gabi, los dos desar
 
 - El proyecto `Veterinaria-Rut` está en la **organización de Gabi**, plan Free, región West US (Oregon). Santi es miembro de esa organización.
 - URL: `https://yyuyvkshqqacedvrsvcr.supabase.co`. La clave pública va en el `.env` local (ver `.env.example`) y nunca se commitea.
+- **URL Configuration:** *Site URL* = `https://veterinaria-gestion-app.web.app`; *Redirect URLs* = esa web y `http://localhost:8081` (con `/**`). El link de "Olvidé mi contraseña" vuelve a la web con `#type=recovery`: `supabase.ts` lo detecta (`detectSessionInUrl` en web, flujo `implicit`) y `_layout.tsx` muestra `NewPasswordScreen` (`src/components/new-password.tsx`) hasta que elige la clave nueva.
 - **"Confirm email" está desactivado** (Authentication → Sign In / Providers). No hace falta, porque los usuarios nuevos quedan inactivos hasta que un admin los aprueba.
 - El plan Free permite **2 proyectos activos por persona**, contando todas las organizaciones donde sea Owner o Admin. A los colaboradores conviene invitarlos con el rol **Developer**.
 - Todavía **no se usa la CLI de Supabase** (no hay `supabase link`). Las migraciones nuevas se agregan como archivo en `supabase/migrations/` y se ejecutan en el SQL Editor. Hay que anotar en el PR que se aplicaron.
@@ -156,7 +157,7 @@ Antes de abrir un PR: `npx tsc --noEmit` y `npx expo lint` tienen que pasar sin 
 1. Generar los tipos (`npx supabase login` una vez y después `npm run gen:types`) y usarlos en `createClient<Database>`.
 2. Cargar datos de prueba y recorrer todas las pantallas con la base real (incluido el modo sin internet).
 3. Mergear los PR en `develop`.
-4. Configurar en Supabase Auth la *Site URL* `https://veterinaria-gestion-app.web.app`, para que funcione "Olvidé mi contraseña".
+4. Probar "Olvidé mi contraseña" con un mail real de punta a punta (ya está configurado, falta recibir el mail y usar el link).
 5. Más adelante: carga de datos sin internet (cola de cambios), WhatsApp automático, inventario y stock.
 
 ## Requerimientos completos

@@ -1,7 +1,7 @@
 import type { Session } from '@supabase/supabase-js';
 import { createContext, use, useCallback, useEffect, useState, type PropsWithChildren } from 'react';
 
-import { isSupabaseConfigured, supabase } from './supabase';
+import { isSupabaseConfigured, openedFromRecoveryLink, supabase } from './supabase';
 import { clearMirror } from './offline';
 import { clearQueryCache } from './use-query';
 import type { Profile } from './types';
@@ -19,6 +19,9 @@ type AuthState = {
   }) => Promise<string | null>;
   signOut: () => Promise<void>;
   refreshProfile: () => Promise<void>;
+  /** Entró con el link de "Olvidé mi contraseña": tiene que elegir una nueva. */
+  recovering: boolean;
+  finishRecovery: () => void;
 };
 
 const AuthContext = createContext<AuthState | null>(null);
@@ -44,6 +47,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const [sessionLoading, setSessionLoading] = useState(isSupabaseConfigured);
   // Para qué usuario ya se cargó el perfil (evita "parpadeos" al iniciar sesión).
   const [profileLoadedFor, setProfileLoadedFor] = useState<string | null>(null);
+  const [recovering, setRecovering] = useState(openedFromRecoveryLink);
 
   const loadProfile = useCallback(async (userId: string | undefined) => {
     if (!userId) {
@@ -67,7 +71,8 @@ export function AuthProvider({ children }: PropsWithChildren) {
       setSessionLoading(false);
     });
 
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, newSession) => {
+    const { data: sub } = supabase.auth.onAuthStateChange((event, newSession) => {
+      if (event === 'PASSWORD_RECOVERY') setRecovering(true);
       setSession(newSession);
       // No se puede llamar a Supabase dentro del callback: se difiere.
       setTimeout(() => loadProfile(newSession?.user.id), 0);
@@ -97,8 +102,11 @@ export function AuthProvider({ children }: PropsWithChildren) {
       // La copia local tiene datos personales de clientes: no se deja en el dispositivo.
       await clearMirror();
       setProfile(null);
+      setRecovering(false);
     },
     refreshProfile: () => loadProfile(session?.user.id),
+    recovering,
+    finishRecovery: () => setRecovering(false),
   };
 
   return <AuthContext value={value}>{children}</AuthContext>;

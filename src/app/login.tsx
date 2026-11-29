@@ -47,7 +47,10 @@ export default function LoginScreen() {
       toast.warning('Falta tu email', 'Escribilo arriba y tocá de nuevo "Olvidé mi contraseña".');
       return;
     }
-    const { error: err } = await supabase.auth.resetPasswordForEmail(email.trim());
+    const { error: err } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+      // El link del mail vuelve a esta misma web (en el celu usa la Site URL de Supabase).
+      redirectTo: Platform.OS === 'web' ? window.location.origin : undefined,
+    });
     if (err) return toast.error('No se pudo enviar el email', err.message);
     toast.success('Email enviado', 'Revisá tu casilla para restablecer la contraseña.');
   }

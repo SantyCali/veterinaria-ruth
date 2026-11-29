@@ -13,6 +13,7 @@ import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { DialogHost } from '@/components/dialog-host';
+import { NewPasswordScreen } from '@/components/new-password';
 import { SetupNeeded } from '@/components/setup-needed';
 import { Loading } from '@/components/ui';
 import { AuthProvider, useAuth } from '@/lib/auth';
@@ -52,7 +53,7 @@ export default function RootLayout() {
 }
 
 function RootNavigator() {
-  const { session, profile, isLoading } = useAuth();
+  const { session, profile, isLoading, recovering } = useAuth();
 
   if (isLoading) {
     return (
@@ -61,6 +62,9 @@ function RootNavigator() {
       </View>
     );
   }
+
+  // Vino del link de "Olvidé mi contraseña": primero elige la nueva.
+  if (session && recovering) return <NewPasswordScreen />;
 
   const isStaff = !!session && !!profile?.active;
 
