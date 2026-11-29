@@ -155,9 +155,9 @@ Antes de abrir un PR: `npx tsc --noEmit` y `npx expo lint` tienen que pasar sin 
 ## Próximos pasos
 
 1. Generar los tipos (`npx supabase login` una vez y después `npm run gen:types`) y usarlos en `createClient<Database>`.
-2. Cargar datos de prueba y recorrer todas las pantallas con la base real (incluido el modo sin internet).
+2. Probar el modo sin internet con datos reales (el resto de las pantallas ya se probó en la web publicada el 29/11, y "Olvidé mi contraseña" también).
 3. Mergear los PR en `develop`.
-4. Probar "Olvidé mi contraseña" con un mail real de punta a punta (ya está configurado, falta recibir el mail y usar el link).
+4. Armar el "toque" diario (para que el plan gratis no se pause) y el backup nocturno de la base.
 5. Más adelante: carga de datos sin internet (cola de cambios), WhatsApp automático, inventario y stock.
 
 ## Requerimientos completos
