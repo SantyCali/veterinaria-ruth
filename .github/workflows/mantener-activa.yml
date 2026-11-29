@@ -1,0 +1,31 @@
+# Visita la base de Supabase todos los días para que el plan gratis no la pause
+# (Supabase pausa los proyectos gratis después de 7 días sin uso).
+# Usa la clave pública (anon). Como la consulta pasa por RLS, no devuelve datos:
+# alcanza con que llegue a la base.
+name: Mantener la base activa
+
+on:
+  schedule:
+    - cron: '0 11 * * *' # todos los días a las 8:00 de Argentina
+  workflow_dispatch: # botón "Run workflow" para probarlo a mano
+
+jobs:
+  toque:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Consultar la base
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_ANON_KEY" ]; then
+            echo "Faltan los secretos SUPABASE_URL y SUPABASE_ANON_KEY en GitHub." >&2
+            exit 1
+          fi
+          status=$(curl -s -o /dev/null -w '%{http_code}' \
+            "$SUPABASE_URL/rest/v1/profiles?select=id&limit=1" \
+            -H "apikey: $SUPABASE_ANON_KEY" \
+            -H "Authorization: Bearer $SUPABASE_ANON_KEY")
+          echo "Respuesta de Supabase: $status"
+          [ "$status" = "200" ]

@@ -346,7 +346,8 @@ export function DateInput({ value, onChangeText, style, ...rest }: MaskedInputPr
       <Input
         placeholder="DD/MM/AAAA"
         {...rest}
-        style={[{ flex: 1, paddingRight: 44 }, style]}
+        // minWidth 0: en la web el <input> tiene un ancho mínimo propio y se salía de campos angostos.
+        style={[{ flex: 1, minWidth: 0, paddingRight: 44 }, style]}
         value={value}
         onChangeText={(t) => onChangeText(maskDateInput(t, value))}
         keyboardType="number-pad"

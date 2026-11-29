@@ -1,7 +1,8 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 
 import { Button, Card, DateInput, ErrorBox, Field, FormRow, Input, Row, Screen } from '@/components/ui';
+import { goBack } from '@/lib/nav';
 import { fmtDate, inputToDbDate } from '@/lib/dates';
 import { toast } from '@/lib/dialogs';
 import { supabase } from '@/lib/supabase';
@@ -89,7 +90,7 @@ export default function TreatmentFormScreen() {
       return setError(res.error.message);
     }
     toast.success(id ? 'Tratamiento actualizado' : 'Tratamiento registrado', payload.name);
-    router.back();
+    goBack(`/mascotas/${petId}`);
   }
 
   return (
@@ -129,7 +130,7 @@ export default function TreatmentFormScreen() {
         {error ? <ErrorBox message={error} /> : null}
 
         <Row style={{ justifyContent: 'flex-end' }}>
-          <Button title="Cancelar" variant="ghost" onPress={() => router.back()} />
+          <Button title="Cancelar" variant="ghost" onPress={() => goBack(`/mascotas/${petId}`)} />
           <Button title="Guardar" icon="content-save-outline" onPress={save} loading={saving} />
         </Row>
       </Card>

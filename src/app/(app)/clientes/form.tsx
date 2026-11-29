@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 
 import { Button, Card, ErrorBox, Field, FormRow, Input, Row, Screen } from '@/components/ui';
+import { goBack } from '@/lib/nav';
 import { toast } from '@/lib/dialogs';
 import { supabase } from '@/lib/supabase';
 import { space } from '@/lib/theme';
@@ -104,7 +105,7 @@ export default function ClientFormScreen() {
         {error ? <ErrorBox message={error} /> : null}
 
         <Row style={{ justifyContent: 'flex-end' }}>
-          <Button title="Cancelar" variant="ghost" onPress={() => router.back()} />
+          <Button title="Cancelar" variant="ghost" onPress={() => goBack()} />
           <Button title="Guardar" icon="content-save-outline" onPress={save} loading={saving} />
         </Row>
       </Card>

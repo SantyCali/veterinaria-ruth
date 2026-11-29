@@ -15,6 +15,7 @@ import {
   Segmented,
   Txt,
 } from '@/components/ui';
+import { goBack } from '@/lib/nav';
 import { fmtDate, inputToDbDate } from '@/lib/dates';
 import { toast } from '@/lib/dialogs';
 import { speciesOptions } from '@/lib/labels';
@@ -187,7 +188,7 @@ export default function PetFormScreen() {
         {error ? <ErrorBox message={error} /> : null}
 
         <Row style={{ justifyContent: 'flex-end' }}>
-          <Button title="Cancelar" variant="ghost" onPress={() => router.back()} />
+          <Button title="Cancelar" variant="ghost" onPress={() => goBack()} />
           <Button title="Guardar" icon="content-save-outline" onPress={save} loading={saving} />
         </Row>
       </Card>

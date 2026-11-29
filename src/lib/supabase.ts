@@ -7,6 +7,13 @@ import { AppState, Platform } from 'react-native';
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
 const key = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
 
+/**
+ * true si la web se abrió desde el link de "Olvidé mi contraseña" del mail.
+ * Se lee antes de crear el cliente, porque el cliente borra esos datos de la URL.
+ */
+export const openedFromRecoveryLink =
+  Platform.OS === 'web' && typeof window !== 'undefined' && /type=recovery/.test(window.location.hash);
+
 /** true si el archivo .env tiene la URL y la clave pública de Supabase. */
 export const isSupabaseConfigured = Boolean(url && key);
 
@@ -18,7 +25,9 @@ export const supabase: SupabaseClient = createClient(
       ...(Platform.OS !== 'web' ? { storage: AsyncStorage } : {}),
       autoRefreshToken: true,
       persistSession: true,
-      detectSessionInUrl: false,
+      // En la web, el link del mail ("Olvidé mi contraseña") trae la sesión en la URL.
+      detectSessionInUrl: Platform.OS === 'web',
+      flowType: 'implicit',
     },
   },
 );

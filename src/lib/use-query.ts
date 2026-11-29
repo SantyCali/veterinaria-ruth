@@ -1,6 +1,7 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 
+import { onDataChanged } from './data-changes';
 import { getMirror, isNetworkError, isOnline, loadMirror, type Mirror } from './offline';
 
 // ---------------------------------------------------------------- Caché
@@ -25,7 +26,8 @@ export function clearQueryCache() {
 // ---------------------------------------------------------------- Hook
 
 /**
- * Carga datos al entrar a la pantalla (y cada vez que se vuelve a ella).
+ * Carga datos al entrar a la pantalla (y cada vez que se vuelve a ella), y los
+ * vuelve a cargar si cambia algo en la base mientras está a la vista (Realtime).
  * - `fn` debe devolver { data, error } como las consultas de Supabase.
  * - `deps`: valores que, si cambian, vuelven a disparar la carga (ej: el texto de búsqueda).
  * - `cacheKey` (opcional): nombre de la consulta. Si se pasa, los datos se guardan en
@@ -93,6 +95,9 @@ export function useQuery<T>(
   useFocusEffect(
     useCallback(() => {
       reload();
+      // Mientras la pantalla está a la vista, se actualiza sola si otro (o uno mismo)
+      // cambia algo en la base. Las que no están a la vista se recargan al volver.
+      return onDataChanged(reload);
       // depsKey es a propósito: recarga cuando cambian los filtros.
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [reload, depsKey]),

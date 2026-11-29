@@ -4,6 +4,7 @@ import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View
 import { FadeIn } from '@/components/motion';
 import { Button, ErrorBox, Field, FormRow, Icon, Input, Txt } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
+import { APP_NAME } from '@/lib/brand';
 import { toast } from '@/lib/dialogs';
 import { supabase } from '@/lib/supabase';
 import { colors, radius, space } from '@/lib/theme';
@@ -46,7 +47,10 @@ export default function LoginScreen() {
       toast.warning('Falta tu email', 'Escribilo arriba y tocá de nuevo "Olvidé mi contraseña".');
       return;
     }
-    const { error: err } = await supabase.auth.resetPasswordForEmail(email.trim());
+    const { error: err } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+      // El link del mail vuelve a esta misma web (en el celu usa la Site URL de Supabase).
+      redirectTo: Platform.OS === 'web' ? window.location.origin : undefined,
+    });
     if (err) return toast.error('No se pudo enviar el email', err.message);
     toast.success('Email enviado', 'Revisá tu casilla para restablecer la contraseña.');
   }
@@ -60,7 +64,7 @@ export default function LoginScreen() {
               <Icon name="paw" size={34} color={colors.primaryText} />
             </View>
             <View style={{ alignItems: 'center', gap: 2 }}>
-              <Txt variant="h1">Veterinaria Ruth</Txt>
+              <Txt variant="h1">{APP_NAME}</Txt>
               <Txt variant="label">Gestión clínica</Txt>
             </View>
   

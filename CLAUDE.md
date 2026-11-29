@@ -8,6 +8,9 @@ Contexto del proyecto para Claude Code. Lo comparten Santi y Gabi, los dos desar
 
 **Veterinaria Ruth**: sistema de gestión para una clínica veterinaria real. Cubre clientes, mascotas, historia clínica, tratamientos, estudios (archivos), turnos con calendario, agenda diaria y un panel principal.
 
+- **La app no lleva el nombre de nadie.** La pidió Ruth, pero la idea es alquilarla a otras veterinarias. En la interfaz y en los mensajes se dice "Veterinaria" / "la veterinaria", con `APP_NAME` y `CLINIC_IN_TEXT` de `src/lib/brand.ts`. "Veterinaria Ruth" queda solo como nombre del repo y del proyecto.
+- **Cada usuario atiende sus propios turnos.** No se elige ni se deriva a otro veterinario: el turno queda a nombre de quien lo carga (`appointments.vet_id`).
+
 - Requerimientos completos: [docs/requerimientos.md](docs/requerimientos.md). Es la fuente de verdad del alcance y se carga completa al final de este archivo.
 - Hoja de ruta por etapas y cómo arrancar: [README.md](README.md).
 - Flujo de ramas y Pull Requests: [CONTRIBUTING.md](CONTRIBUTING.md).
@@ -19,12 +22,14 @@ Contexto del proyecto para Claude Code. Lo comparten Santi y Gabi, los dos desar
 - Verificado: `tsc` y `expo lint` sin errores, la versión web compila completa, y el login se probó en el navegador (PC y celular).
 - **Base de datos ya creada en Supabase.** La migración inicial se ejecutó a mano desde el SQL Editor el 26/11/2026; quedaron 10 tablas con RLS, 27 políticas y el bucket privado `pet-files`.
 - Santi ya está registrado como **admin** (fue el primer usuario).
-- **Falta:** probar con datos reales todas las pantallas que leen o escriben en la base (todavía nadie cargó clientes, mascotas ni turnos), y publicar la versión web.
+- **Falta:** probar con datos reales todas las pantallas que leen o escriben en la base (todavía nadie cargó clientes, mascotas ni turnos).
+- **Web publicada** en Firebase Hosting: https://veterinaria-gestion-app.web.app (proyecto `veterinaria-gestion-app`, plan gratis, en la cuenta de Santi).
 
 ## Supabase
 
 - El proyecto `Veterinaria-Rut` está en la **organización de Gabi**, plan Free, región West US (Oregon). Santi es miembro de esa organización.
 - URL: `https://yyuyvkshqqacedvrsvcr.supabase.co`. La clave pública va en el `.env` local (ver `.env.example`) y nunca se commitea.
+- **URL Configuration:** *Site URL* = `https://veterinaria-gestion-app.web.app`; *Redirect URLs* = esa web y `http://localhost:8081` (con `/**`). El link de "Olvidé mi contraseña" vuelve a la web con `#type=recovery`: `supabase.ts` lo detecta (`detectSessionInUrl` en web, flujo `implicit`) y `_layout.tsx` muestra `NewPasswordScreen` (`src/components/new-password.tsx`) hasta que elige la clave nueva.
 - **"Confirm email" está desactivado** (Authentication → Sign In / Providers). No hace falta, porque los usuarios nuevos quedan inactivos hasta que un admin los aprueba.
 - El plan Free permite **2 proyectos activos por persona**, contando todas las organizaciones donde sea Owner o Admin. A los colaboradores conviene invitarlos con el rol **Developer**.
 - Todavía **no se usa la CLI de Supabase** (no hay `supabase link`). Las migraciones nuevas se agregan como archivo en `supabase/migrations/` y se ejecutan en el SQL Editor. Hay que anotar en el PR que se aplicaron.
@@ -38,7 +43,7 @@ Contexto del proyecto para Claude Code. Lo comparten Santi y Gabi, los dos desar
 
 - **Expo SDK 58 + React Native + TypeScript**, con **Expo Router** (rutas en `src/app/`). Una sola base de código para Android, iOS y web. La web se usa en la PC del mostrador, así que todas las pantallas tienen que funcionar bien en pantalla grande y en celular.
 - **Supabase**: Postgres, Auth (email + contraseña), Storage (estudios en PDF, Excel e imágenes) y RLS para los permisos. Se usa directamente con `@supabase/supabase-js`, sin servidor propio.
-- La web se exporta como SPA (`web.output: "single"` en `app.json`), así que se puede alojar en cualquier hosting estático (Firebase Hosting, Vercel).
+- La web se exporta como SPA (`web.output: "single"` en `app.json`), y se publica en **Firebase Hosting** (`firebase.json` + `.firebaserc`). Para publicar: `npx expo export -p web` y después `firebase deploy --only hosting`. No agregar `node_modules` al `ignore` de `firebase.json`: las fuentes se sirven desde `dist/assets/node_modules/` y sin ellas la app queda en blanco.
 - Antes de usar una API de Expo, React Native o Supabase, consultar la documentación actual con Context7. Expo cambia mucho entre versiones (ver AGENTS.md).
 
 ## Estructura del código
@@ -130,7 +135,7 @@ Antes de abrir un PR: `npx tsc --noEmit` y `npx expo lint` tienen que pasar sin 
 
 ## Funciones transversales
 
-- **Modo sin internet + backup automático** (`src/lib/offline.ts`): `useOfflineSync()` (montado en `(app)/_layout`) descarga toda la base cada 5 min, al abrir la app y al volver internet, y la guarda en el dispositivo (`local-store.ts`: archivo en el celu, IndexedDB en web). Sin conexión, `useQuery` usa su 4º parámetro `offline` (funciones en `src/lib/offline-queries.ts`) y aparece `OfflineBanner`. **Sin internet es solo lectura**: para cargar o editar hace falta conexión. La copia se borra al cerrar sesión. **Si agregás una tabla, sumala a `TABLES` en offline.ts; si agregás una pantalla con `useQuery`, escribí su versión offline.** El admin puede descargar la copia como JSON desde *Mi perfil*.
+- **Modo sin internet + backup automático** (`src/lib/offline.ts`): `useOfflineSync()` (montado en `(app)/_layout`) descarga toda la base cada 5 min, al abrir la app y al volver internet, y la guarda en el dispositivo (`local-store.ts`: archivo en el celu, IndexedDB en web). Sin conexión, `useQuery` usa su 4º parámetro `offline` (funciones en `src/lib/offline-queries.ts`) y aparece `OfflineBanner`. **Sin internet es solo lectura**: para cargar o editar hace falta conexión. La copia se borra al cerrar sesión. **En vivo:** también escucha los cambios de la base con Supabase Realtime; 1,5 s después del último cambio recarga la pantalla que está a la vista (`notifyDataChanged`, `src/lib/data-changes.ts`) y renueva la copia. **Si agregás una tabla, sumala a `TABLES` en offline.ts y a la publicación `supabase_realtime` en su migración; si agregás una pantalla con `useQuery`, escribí su versión offline.** El admin puede descargar la copia como JSON desde *Mi perfil*.
 - **Buscador general** (`src/components/global-search.tsx`): mascotas por nombre, raza o chip, y clientes por nombre, email o teléfono. Se abre con Ctrl/Cmd+K, desde el menú lateral o con el botón flotante en el celu. También funciona sin internet.
 - **WhatsApp** (`src/lib/whatsapp.ts`): botones "click to chat" (wa.me) con el mensaje armado. Se usan para recordar turnos y vacunas al dueño, para que el usuario se mande sus recordatorios y para contactar al cliente. `toWhatsAppNumber` pasa números argentinos a 549XXXXXXXXXX. No hay envío automático (eso necesitaría WhatsApp Business API).
 - **Fechas:** `DateInput` permite escribir con números o elegir en un calendario (`src/components/date-picker.tsx`, sin librerías nativas). En turnos está el botón "Ir a fecha".
@@ -146,13 +151,14 @@ Antes de abrir un PR: `npx tsc --noEmit` y `npx expo lint` tienen que pasar sin 
 | `20261127120000_especies_de_campo.sql` | Aplicada por Gabi (27/11) |
 | `20261127200000_fotos_y_vacunas.sql` | Aplicada (27/11) |
 | `20261127210000_notas_borrables.sql` | Aplicada (27/11): las notas del día se borran con baja lógica (`active`) |
+| `20261129200000_realtime.sql` | Aplicada (29/11): las 11 tablas en la publicación `supabase_realtime` |
 
 ## Próximos pasos
 
 1. Generar los tipos (`npx supabase login` una vez y después `npm run gen:types`) y usarlos en `createClient<Database>`.
-2. Cargar datos de prueba y recorrer todas las pantallas con la base real (incluido el modo sin internet).
+2. Probar el modo sin internet con datos reales (el resto de las pantallas ya se probó en la web publicada el 29/11, y "Olvidé mi contraseña" también).
 3. Mergear los PR en `develop`.
-4. Publicar la versión web (Firebase Hosting o Vercel) y configurar ahí la *Site URL* de Supabase Auth, para que funcione "Olvidé mi contraseña".
+4. Backup nocturno: ya está armado en el repo **privado** `SantyCali/veterinaria-ruth-backups` (pg_dump diario, guarda 30 días), pero el workflow está **apagado** hasta cargar el secreto `DATABASE_URL` (dirección del *Session pooler* con la contraseña de la base). Para prenderlo: `gh secret set DATABASE_URL -R SantyCali/veterinaria-ruth-backups` y `gh workflow enable backup-nocturno.yml -R SantyCali/veterinaria-ruth-backups`. Mientras tanto, backup manual desde *Mi perfil → Descargar copia*. El "toque" diario ya está: `.github/workflows/mantener-activa.yml` usa los secretos `SUPABASE_URL` y `SUPABASE_ANON_KEY`, y empieza a correr cuando llegue a `develop` (GitHub solo programa workflows de la rama principal).
 5. Más adelante: carga de datos sin internet (cola de cambios), WhatsApp automático, inventario y stock.
 
 ## Requerimientos completos
