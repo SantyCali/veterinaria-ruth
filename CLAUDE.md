@@ -158,7 +158,7 @@ Antes de abrir un PR: `npx tsc --noEmit` y `npx expo lint` tienen que pasar sin 
 1. Generar los tipos (`npx supabase login` una vez y después `npm run gen:types`) y usarlos en `createClient<Database>`.
 2. Probar el modo sin internet con datos reales (el resto de las pantallas ya se probó en la web publicada el 29/11, y "Olvidé mi contraseña" también).
 3. Mergear los PR en `develop`.
-4. Backup nocturno de la base guardado fuera de Supabase (no en este repo, que es público). El "toque" diario ya está: `.github/workflows/mantener-activa.yml` usa los secretos `SUPABASE_URL` y `SUPABASE_ANON_KEY`, y empieza a correr cuando llegue a `develop` (GitHub solo programa workflows de la rama principal).
+4. Backup nocturno: ya está armado en el repo **privado** `SantyCali/veterinaria-ruth-backups` (pg_dump diario, guarda 30 días), pero el workflow está **apagado** hasta cargar el secreto `DATABASE_URL` (dirección del *Session pooler* con la contraseña de la base). Para prenderlo: `gh secret set DATABASE_URL -R SantyCali/veterinaria-ruth-backups` y `gh workflow enable backup-nocturno.yml -R SantyCali/veterinaria-ruth-backups`. Mientras tanto, backup manual desde *Mi perfil → Descargar copia*. El "toque" diario ya está: `.github/workflows/mantener-activa.yml` usa los secretos `SUPABASE_URL` y `SUPABASE_ANON_KEY`, y empieza a correr cuando llegue a `develop` (GitHub solo programa workflows de la rama principal).
 5. Más adelante: carga de datos sin internet (cola de cambios), WhatsApp automático, inventario y stock.
 
 ## Requerimientos completos
