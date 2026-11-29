@@ -2,6 +2,7 @@ import * as Network from 'expo-network';
 import { useEffect, useSyncExternalStore } from 'react';
 import { AppState, Platform } from 'react-native';
 
+import { notifyDataChanged } from './data-changes';
 import { localStore } from './local-store';
 import { supabase } from './supabase';
 import type {
@@ -23,12 +24,17 @@ import type {
 //
 // - Cada SYNC_EVERY_MS (y al abrir la app o al volver internet) se descarga
 //   la base completa y se guarda en el dispositivo.
+// - Además, "en vivo": cuando alguien guarda algo (en cualquier dispositivo),
+//   Supabase Realtime avisa, las pantallas abiertas se recargan y la copia se
+//   actualiza a los pocos segundos. Si no cambia nada, no se descarga nada.
 // - Sin conexión, las pantallas leen de esa copia (ver offline-queries.ts).
 // - Para cargar o editar hace falta internet.
 // - La copia se borra al cerrar sesión (tiene datos personales de clientes).
 // =====================================================================
 
 export const SYNC_EVERY_MS = 5 * 60 * 1000;
+/** Espera tras un cambio en vivo antes de actualizar (junta varios cambios seguidos). */
+const LIVE_DEBOUNCE_MS = 1500;
 const STORE_KEY = 'mirror-v1';
 const PAGE = 1000;
 
@@ -183,7 +189,7 @@ function subscribeNetwork(onChange: (online: boolean) => void) {
 
 /**
  * Mantiene la copia local al día mientras haya sesión: al abrir, cada 5 minutos,
- * al volver internet y al volver a la app. Se monta una sola vez en (app)/_layout.
+ * al volver internet, al volver a la app y apenas cambia algo en la base (en vivo). Se monta una sola vez en (app)/_layout.
  */
 export function useOfflineSync() {
   useEffect(() => {
@@ -203,6 +209,19 @@ export function useOfflineSync() {
       if (online && wasOffline) trySync(true);
     });
     const timer = setInterval(() => trySync(true), SYNC_EVERY_MS);
+
+    // En vivo: cualquier cambio en las tablas de la app (RLS filtra lo que no puede ver).
+    let liveTimer: ReturnType<typeof setTimeout> | undefined;
+    const channel = supabase
+      .channel('cambios-en-la-base')
+      .on('postgres_changes', { event: '*', schema: 'public' }, () => {
+        clearTimeout(liveTimer);
+        liveTimer = setTimeout(() => {
+          notifyDataChanged();
+          trySync(true);
+        }, LIVE_DEBOUNCE_MS);
+      })
+      .subscribe();
     const appSub = AppState.addEventListener('change', (s) => {
       if (s === 'active') trySync();
     });
@@ -210,6 +229,8 @@ export function useOfflineSync() {
     return () => {
       unsubNet();
       clearInterval(timer);
+      clearTimeout(liveTimer);
+      supabase.removeChannel(channel);
       appSub.remove();
     };
   }, []);
