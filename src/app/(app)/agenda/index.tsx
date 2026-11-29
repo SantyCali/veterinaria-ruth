@@ -185,8 +185,8 @@ export default function AgendaScreen() {
               <Field label="Qué hay que hacer" required>
                 <Input value={title} onChangeText={setTitle} placeholder="Ej: llamar al dueño de Toby" onSubmitEditing={addTask} />
               </Field>
-              <Field label="Hora" width={120}>
-                <TimeInput value={time} onChangeText={setTime} placeholder="16:00" />
+              <Field label="Hora" width={120} hint="Sin hora va a Pendientes">
+                <TimeInput value={time} onChangeText={setTime} placeholder="Opcional" />
               </Field>
             </FormRow>
             <Field label="Detalle">

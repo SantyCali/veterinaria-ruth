@@ -1,8 +1,9 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
 import { Button, Card, DateInput, ErrorBox, Field, FormRow, Input, Row, Screen, Segmented, Txt } from '@/components/ui';
+import { goBack } from '@/lib/nav';
 import { addDays, fmtDate, inputToDbDate, parseDbDate } from '@/lib/dates';
 import { toast } from '@/lib/dialogs';
 import { supabase } from '@/lib/supabase';
@@ -99,7 +100,7 @@ export default function VaccinationFormScreen() {
       id ? 'Vacuna actualizada' : 'Vacuna registrada',
       next ? `${payload.vaccine} · próxima dosis ${fmtDate(next)}` : payload.vaccine,
     );
-    router.back();
+    goBack(`/mascotas/${petId}`);
   }
 
   return (
@@ -147,7 +148,7 @@ export default function VaccinationFormScreen() {
         {error ? <ErrorBox message={error} /> : null}
 
         <Row style={{ justifyContent: 'flex-end' }}>
-          <Button title="Cancelar" variant="ghost" onPress={() => router.back()} />
+          <Button title="Cancelar" variant="ghost" onPress={() => goBack(`/mascotas/${petId}`)} />
           <Button title="Guardar" icon="content-save-outline" onPress={save} loading={saving} />
         </Row>
       </Card>

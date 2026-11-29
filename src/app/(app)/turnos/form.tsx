@@ -15,6 +15,7 @@ import {
   Segmented,
   TimeInput,
 } from '@/components/ui';
+import { goBack } from '@/lib/nav';
 import { fmtDate, fmtTime, inputToDateTime } from '@/lib/dates';
 import { useAuth } from '@/lib/auth';
 import { confirm, toast } from '@/lib/dialogs';
@@ -150,7 +151,7 @@ export default function AppointmentFormScreen() {
         {error ? <ErrorBox message={error} /> : null}
 
         <Row style={{ justifyContent: 'flex-end' }}>
-          <Button title="Cancelar" variant="ghost" onPress={() => router.back()} />
+          <Button title="Cancelar" variant="ghost" onPress={() => goBack()} />
           <Button title="Guardar turno" icon="content-save-outline" onPress={save} loading={saving} />
         </Row>
       </Card>

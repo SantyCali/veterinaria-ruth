@@ -18,6 +18,7 @@ import {
   TimeInput,
   Txt,
 } from '@/components/ui';
+import { goBack } from '@/lib/nav';
 import { fmtDate, fmtTime, inputToDateTime, inputToDbDate } from '@/lib/dates';
 import { toast } from '@/lib/dialogs';
 import { pickAndUploadPetFile } from '@/lib/files';
@@ -241,7 +242,7 @@ export default function ConsultationFormScreen() {
         {error ? <ErrorBox message={error} /> : null}
 
         <Row style={{ justifyContent: 'flex-end' }}>
-          <Button title="Cancelar" variant="ghost" onPress={() => router.back()} />
+          <Button title="Cancelar" variant="ghost" onPress={() => goBack()} />
           <Button title="Guardar consulta" icon="content-save-outline" onPress={save} loading={saving} />
         </Row>
       </Card>
