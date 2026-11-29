@@ -135,7 +135,7 @@ Antes de abrir un PR: `npx tsc --noEmit` y `npx expo lint` tienen que pasar sin 
 
 ## Funciones transversales
 
-- **Modo sin internet + backup automático** (`src/lib/offline.ts`): `useOfflineSync()` (montado en `(app)/_layout`) descarga toda la base cada 5 min, al abrir la app y al volver internet, y la guarda en el dispositivo (`local-store.ts`: archivo en el celu, IndexedDB en web). Sin conexión, `useQuery` usa su 4º parámetro `offline` (funciones en `src/lib/offline-queries.ts`) y aparece `OfflineBanner`. **Sin internet es solo lectura**: para cargar o editar hace falta conexión. La copia se borra al cerrar sesión. **Si agregás una tabla, sumala a `TABLES` en offline.ts; si agregás una pantalla con `useQuery`, escribí su versión offline.** El admin puede descargar la copia como JSON desde *Mi perfil*.
+- **Modo sin internet + backup automático** (`src/lib/offline.ts`): `useOfflineSync()` (montado en `(app)/_layout`) descarga toda la base cada 5 min, al abrir la app y al volver internet, y la guarda en el dispositivo (`local-store.ts`: archivo en el celu, IndexedDB en web). Sin conexión, `useQuery` usa su 4º parámetro `offline` (funciones en `src/lib/offline-queries.ts`) y aparece `OfflineBanner`. **Sin internet es solo lectura**: para cargar o editar hace falta conexión. La copia se borra al cerrar sesión. **En vivo:** también escucha los cambios de la base con Supabase Realtime; 1,5 s después del último cambio recarga la pantalla que está a la vista (`notifyDataChanged`, `src/lib/data-changes.ts`) y renueva la copia. **Si agregás una tabla, sumala a `TABLES` en offline.ts y a la publicación `supabase_realtime` en su migración; si agregás una pantalla con `useQuery`, escribí su versión offline.** El admin puede descargar la copia como JSON desde *Mi perfil*.
 - **Buscador general** (`src/components/global-search.tsx`): mascotas por nombre, raza o chip, y clientes por nombre, email o teléfono. Se abre con Ctrl/Cmd+K, desde el menú lateral o con el botón flotante en el celu. También funciona sin internet.
 - **WhatsApp** (`src/lib/whatsapp.ts`): botones "click to chat" (wa.me) con el mensaje armado. Se usan para recordar turnos y vacunas al dueño, para que el usuario se mande sus recordatorios y para contactar al cliente. `toWhatsAppNumber` pasa números argentinos a 549XXXXXXXXXX. No hay envío automático (eso necesitaría WhatsApp Business API).
 - **Fechas:** `DateInput` permite escribir con números o elegir en un calendario (`src/components/date-picker.tsx`, sin librerías nativas). En turnos está el botón "Ir a fecha".
@@ -151,13 +151,14 @@ Antes de abrir un PR: `npx tsc --noEmit` y `npx expo lint` tienen que pasar sin 
 | `20261127120000_especies_de_campo.sql` | Aplicada por Gabi (27/11) |
 | `20261127200000_fotos_y_vacunas.sql` | Aplicada (27/11) |
 | `20261127210000_notas_borrables.sql` | Aplicada (27/11): las notas del día se borran con baja lógica (`active`) |
+| `20261129200000_realtime.sql` | Aplicada (29/11): las 11 tablas en la publicación `supabase_realtime` |
 
 ## Próximos pasos
 
 1. Generar los tipos (`npx supabase login` una vez y después `npm run gen:types`) y usarlos en `createClient<Database>`.
 2. Probar el modo sin internet con datos reales (el resto de las pantallas ya se probó en la web publicada el 29/11, y "Olvidé mi contraseña" también).
 3. Mergear los PR en `develop`.
-4. Armar el "toque" diario (para que el plan gratis no se pause) y el backup nocturno de la base.
+4. Backup nocturno de la base guardado fuera de Supabase (no en este repo, que es público). El "toque" diario ya está: `.github/workflows/mantener-activa.yml` usa los secretos `SUPABASE_URL` y `SUPABASE_ANON_KEY`, y empieza a correr cuando llegue a `develop` (GitHub solo programa workflows de la rama principal).
 5. Más adelante: carga de datos sin internet (cola de cambios), WhatsApp automático, inventario y stock.
 
 ## Requerimientos completos
