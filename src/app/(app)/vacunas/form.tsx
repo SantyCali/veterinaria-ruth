@@ -13,8 +13,8 @@ import type { Vaccination } from '@/lib/types';
 /** Vacunas más comunes, para cargar con un toque. */
 const COMMON = [
   'Antirrábica',
+  'Quíntuple canina',
   'Séxtuple canina',
-  'Óctuple canina',
   'Tos de las perreras',
   'Triple felina',
   'Leucemia felina',
