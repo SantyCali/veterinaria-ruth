@@ -100,6 +100,7 @@ supabase/migrations/       esquema de la base de datos
 8. **Tratamientos y estudios** se asocian a la mascota y, cuando corresponde, a una consulta puntual.
 9. **Agenda y tareas** son independientes de los turnos médicos.
 10. **Roles:** `admin` y `veterinario`. El **primer usuario** que se registra queda como admin y activo. **Los siguientes quedan inactivos** hasta que un admin los aprueba en *Mi perfil*. Los permisos se aplican con RLS (`is_active_staff()`, `is_admin()`), no solo en la interfaz.
+11. **Cada clínica ve solo sus datos.** Cada dato tiene `clinic_id` (la cuenta que en el futuro paga la suscripción) y cada usuario pertenece a una clínica (`profiles.clinic_id`). Al registrarse, a cada usuario se le crea su propia clínica: un veterinario no ve clientes, mascotas, turnos ni tareas de otro. **Los admins tampoco ven datos de otras clínicas**: administran usuarios (los ven a todos para aprobarlos), pero lo que cargan queda en su propia clínica, de prueba. Lo aplica el RLS con `current_clinic_id()`; la app no filtra a mano y no manda `clinic_id` (lo pone el default).
 
 Agregado respecto del documento de requerimientos, tomado del diseño de Stitch: microchip y alergias en la mascota, y peso en cada consulta.
 
@@ -109,7 +110,7 @@ Fuera de alcance por ahora: inventario y stock. Más adelante: avisos por WhatsA
 
 - **El repositorio es público.** Nunca commitear claves, tokens, `.env` ni datos reales de clientes.
 - En la app solo va la clave **publishable/anon** de Supabase, por variables `EXPO_PUBLIC_*` definidas en `.env` (que está ignorado). La clave **secret/service_role** nunca va en el código de la app.
-- Toda tabla nueva lleva RLS activado y sus políticas en la misma migración.
+- Toda tabla nueva lleva RLS activado y sus políticas en la misma migración. Si guarda datos de una clínica, lleva `clinic_id uuid not null default public.current_clinic_id()` y políticas con `clinic_id = (select public.current_clinic_id())` (ver `20261201120000_datos_por_cuenta.sql`).
 - Los archivos de estudios van en el bucket privado `pet-files`, nunca público. Se abren con links firmados que duran 5 minutos.
 
 ## Forma de trabajo
@@ -152,6 +153,8 @@ Antes de abrir un PR: `npx tsc --noEmit` y `npx expo lint` tienen que pasar sin 
 | `20261127200000_fotos_y_vacunas.sql` | Aplicada (27/11) |
 | `20261127210000_notas_borrables.sql` | Aplicada (27/11): las notas del día se borran con baja lógica (`active`) |
 | `20261129200000_realtime.sql` | Aplicada (29/11): las 11 tablas en la publicación `supabase_realtime` |
+| `20261201120000_datos_por_cuenta.sql` | Aplicada por Gabi (1/12): tabla `clinics`, `clinic_id` en todas las tablas y RLS por clínica. Probada antes y después simulando a cada usuario |
+| `20261204200000_arreglo_subir_estudios.sql` | Aplicada (4/12): las políticas de storage usaban `name` dentro de un `exists` sobre `pets`, y tomaba `pets.name`; ahora dicen `objects.name`. Sin esto no se podía subir ningún estudio ni foto. **En políticas con subconsultas, calificar siempre las columnas con la tabla.** |
 
 ## Próximos pasos
 

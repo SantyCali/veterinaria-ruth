@@ -303,13 +303,24 @@ export function Field({
   );
 }
 
+/** Alto de los campos de varias líneas (notas, observaciones): arranca cómodo y crece con el texto. */
+const MULTI_MIN_HEIGHT = 140;
+const MULTI_MAX_HEIGHT = 480;
+
 export function Input(props: TextInputProps & { invalid?: boolean }) {
-  const { style, multiline, invalid, onFocus, onBlur, ...rest } = props;
+  const { style, multiline, invalid, onFocus, onBlur, onContentSizeChange, ...rest } = props;
   const [focused, setFocused] = useState(false);
+  const [contentHeight, setContentHeight] = useState(0);
+  // El texto mide contentHeight; se suma el relleno de arriba y abajo del campo.
+  const multiHeight = Math.min(Math.max(contentHeight + 24, MULTI_MIN_HEIGHT), MULTI_MAX_HEIGHT);
   return (
     <TextInput
       placeholderTextColor={colors.textSubtle}
       multiline={multiline}
+      onContentSizeChange={(e) => {
+        if (multiline) setContentHeight(e.nativeEvent.contentSize.height);
+        onContentSizeChange?.(e);
+      }}
       onFocus={(e) => {
         setFocused(true);
         onFocus?.(e);
@@ -322,7 +333,7 @@ export function Input(props: TextInputProps & { invalid?: boolean }) {
       style={[
         s.input,
         NO_FOCUS_RING,
-        multiline && s.inputMulti,
+        multiline && [s.inputMulti, { height: multiHeight }],
         focused && s.inputFocused,
         invalid && { borderColor: colors.danger },
         style,
@@ -646,7 +657,7 @@ const s = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 10,
   },
-  inputMulti: { minHeight: 84, textAlignVertical: 'top' },
+  inputMulti: { textAlignVertical: 'top', lineHeight: 22 },
   // Foco visible y prolijo: borde verde de la app en lugar del recuadro negro del navegador.
   inputFocused: { borderColor: colors.primary },
   formRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space.lg },
