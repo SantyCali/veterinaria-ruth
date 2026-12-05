@@ -154,6 +154,7 @@ Antes de abrir un PR: `npx tsc --noEmit` y `npx expo lint` tienen que pasar sin 
 | `20261127210000_notas_borrables.sql` | Aplicada (27/11): las notas del día se borran con baja lógica (`active`) |
 | `20261129200000_realtime.sql` | Aplicada (29/11): las 11 tablas en la publicación `supabase_realtime` |
 | `20261201120000_datos_por_cuenta.sql` | Aplicada por Gabi (1/12): tabla `clinics`, `clinic_id` en todas las tablas y RLS por clínica. Probada antes y después simulando a cada usuario |
+| `20261204200000_arreglo_subir_estudios.sql` | Aplicada (4/12): las políticas de storage usaban `name` dentro de un `exists` sobre `pets`, y tomaba `pets.name`; ahora dicen `objects.name`. Sin esto no se podía subir ningún estudio ni foto. **En políticas con subconsultas, calificar siempre las columnas con la tabla.** |
 
 ## Próximos pasos
 
