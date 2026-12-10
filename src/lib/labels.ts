@@ -7,6 +7,8 @@ import type {
   PetSex,
   PetSpecies,
   PetStatus,
+  PrescriptionKind,
+  StudyType,
   TaskKind,
   UserRole,
 } from './types';
@@ -94,3 +96,20 @@ export const speciesIcon: Record<PetSpecies, IconName> = {
   porcino: 'pig',
   otro: 'paw',
 };
+
+export const prescriptionKindLabel: Record<PrescriptionKind, string> = {
+  receta: 'Receta',
+  orden: 'Orden de estudios',
+};
+
+export const studyTypeLabel: Record<StudyType, string> = {
+  ecografia: 'Ecografía',
+  radiografia: 'Radiografía',
+  laboratorio: 'Análisis de laboratorio',
+  otro: 'Otro estudio',
+};
+
+export const studyTypeOptions = Object.entries(studyTypeLabel).map(([value, label]) => ({
+  value: value as StudyType,
+  label,
+}));

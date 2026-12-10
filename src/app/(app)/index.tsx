@@ -61,7 +61,7 @@ export default function DashboardScreen() {
         .limit(20),
       supabase
         .from('consultations')
-        .select('*, vet:profiles!consultations_vet_id_fkey(id, first_name, last_name), pet:pets(id, name, species, photo_path)')
+        .select('*, vet:profiles!consultations_vet_id_fkey(id, first_name, last_name), pet:pets!inner(id, name, species, photo_path)')
         .order('consulted_at', { ascending: false })
         .limit(5),
       fetchDueVaccines(),

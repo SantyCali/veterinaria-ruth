@@ -90,7 +90,7 @@ supabase/migrations/       esquema de la base de datos
 
 ## Reglas de dominio (no negociables)
 
-1. **Nunca se borra nada físicamente.** Todas las bajas son lógicas: se usa un campo de estado o `active`, nunca `DELETE`. En la base no hay políticas de DELETE y además se le quitó ese permiso a `anon` y `authenticated`.
+1. **Nunca se borra nada físicamente.** Todas las bajas son lógicas: se usa un campo de estado o `active`, nunca `DELETE`. En la base no hay políticas de DELETE y además se le quitó ese permiso a `anon` y `authenticated`. El botón **"Eliminar"** de clientes y mascotas (para cargas por error o duplicadas) también es lógico: las funciones `delete_client()` y `delete_pet()` ponen `deleted_at`, y el RLS de `clients` y `pets` ya no muestra esas filas en ningún lado. Al eliminar un cliente, sus mascotas quedan sin dueño; al eliminar una mascota, se cancelan sus turnos pendientes. Los estudios y las recetas se eliminan con `active = false`.
 2. **El historial clínico es intocable.** Desactivar una mascota, marcarla fallecida o cambiarle el dueño no modifica ni oculta sus consultas, tratamientos ni estudios.
 3. **Mascota sin dueño es válida.** `client_id` es nullable: hay animales rescatados, en adopción o de la propia veterinaria.
 4. **Una mascota tiene a lo sumo un dueño a la vez.** Un cliente puede tener muchas mascotas. Cuando cambia el dueño, el trigger `track_pet_owner` lo registra en `pet_owner_history`.
@@ -112,6 +112,7 @@ Fuera de alcance por ahora: inventario y stock. Más adelante: avisos por WhatsA
 - En la app solo va la clave **publishable/anon** de Supabase, por variables `EXPO_PUBLIC_*` definidas en `.env` (que está ignorado). La clave **secret/service_role** nunca va en el código de la app.
 - Toda tabla nueva lleva RLS activado y sus políticas en la misma migración. Si guarda datos de una clínica, lleva `clinic_id uuid not null default public.current_clinic_id()` y políticas con `clinic_id = (select public.current_clinic_id())` (ver `20261201120000_datos_por_cuenta.sql`).
 - Los archivos de estudios van en el bucket privado `pet-files`, nunca público. Se abren con links firmados que duran 5 minutos.
+- Firmas y logos van en el bucket privado `clinic-assets`, con rutas `<clinic_id>/...` (cada clínica solo ve las suyas).
 
 ## Forma de trabajo
 
@@ -142,6 +143,8 @@ Antes de abrir un PR: `npx tsc --noEmit` y `npx expo lint` tienen que pasar sin 
 - **Fechas:** `DateInput` permite escribir con números o elegir en un calendario (`src/components/date-picker.tsx`, sin librerías nativas). En turnos está el botón "Ir a fecha".
 - **Fotos de mascota:** `pets.photo_path`, en el bucket `pet-files`. Se muestran con `PetAvatar` (links firmados de 1 hora, guardados en memoria). En listas, usar `prefetchPetPhotos()` para pedir todos los links juntos.
 - **Vacunas:** tabla `vaccinations`, pestaña en el perfil de la mascota, formulario `vacunas/form` y tarjeta "Vacunas vencidas o por vencer" en el panel (`src/lib/vaccines.ts`). Solo la aplicación más reciente de cada vacuna define si está al día.
+- **Documentos (PDF):** `src/lib/documents.ts` arma el HTML de la historia clínica completa (botón "Imprimir historial clínico" arriba a la derecha en el perfil de la mascota) y de las recetas y órdenes de estudios. `src/lib/doc-output.web.ts` lo dibuja con html2canvas y arma el PDF con jsPDF, cortando las hojas entre bloques `.blk`; también genera la imagen PNG, imprime y comparte. En el celu, `doc-output.ts` usa expo-print y el menú Compartir. **Todo bloque que no deba partirse entre hojas lleva la clase `blk`.**
+- **Recetas y órdenes:** tabla `prescriptions` (`kind` receta u orden, `items` en jsonb), pantallas `recetas/form` y `recetas/[id]` (vista previa, PDF, imagen, imprimir y WhatsApp). Los datos del profesional (matrícula, título, firma dibujada o subida) y de la veterinaria (nombre, contacto, logo) se cargan en *Mi perfil* y salen solos en todos los documentos. WhatsApp: en el celu se comparte el archivo con el menú del sistema; en la PC se descarga y se abre el chat para adjuntarlo.
 - **Tipos de la base:** `npm run gen:types` genera `src/lib/database.types.ts` (requiere `npx supabase login` una vez). Mientras tanto, los tipos de `src/lib/types.ts` están escritos a mano.
 
 ## Migraciones
@@ -155,6 +158,7 @@ Antes de abrir un PR: `npx tsc --noEmit` y `npx expo lint` tienen que pasar sin 
 | `20261129200000_realtime.sql` | Aplicada (29/11): las 11 tablas en la publicación `supabase_realtime` |
 | `20261201120000_datos_por_cuenta.sql` | Aplicada por Gabi (1/12): tabla `clinics`, `clinic_id` en todas las tablas y RLS por clínica. Probada antes y después simulando a cada usuario |
 | `20261204200000_arreglo_subir_estudios.sql` | Aplicada (4/12): las políticas de storage usaban `name` dentro de un `exists` sobre `pets`, y tomaba `pets.name`; ahora dicen `objects.name`. Sin esto no se podía subir ningún estudio ni foto. **En políticas con subconsultas, calificar siempre las columnas con la tabla.** |
+| `20261210120000_recetas_y_eliminar.sql` | Aplicada por Gabi (10/12): tabla `prescriptions`, datos profesionales en `profiles`, datos de contacto y logo en `clinics`, bucket `clinic-assets`, `deleted_at` en clientes y mascotas, y funciones `delete_client` / `delete_pet` |
 
 ## Próximos pasos
 

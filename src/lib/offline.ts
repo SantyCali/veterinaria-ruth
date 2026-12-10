@@ -13,6 +13,7 @@ import type {
   Pet,
   PetFile,
   PetOwnerHistory,
+  Prescription,
   Profile,
   Task,
   Treatment,
@@ -51,6 +52,8 @@ export type Mirror = {
   pet_files: PetFile[];
   tasks: Task[];
   daily_notes: DailyNote[];
+  /** Puede faltar en copias guardadas antes de que existieran las recetas. */
+  prescriptions?: Prescription[];
 };
 
 const TABLES = [
@@ -65,6 +68,7 @@ const TABLES = [
   'pet_files',
   'tasks',
   'daily_notes',
+  'prescriptions',
 ] as const;
 
 // ---------------------------------------------------------------- Estado observable

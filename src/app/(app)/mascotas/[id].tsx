@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { PetAvatar } from '@/components/pet-avatar';
 import { APPOINTMENT_SELECT, AppointmentRow } from '@/components/rows';
@@ -15,6 +15,7 @@ import {
   Field,
   FormRow,
   Icon,
+  IconButton,
   initials,
   Input,
   ListItem,
@@ -25,7 +26,11 @@ import {
   Txt,
 } from '@/components/ui';
 import { fmtAge, fmtDate, fmtDateTime, inputToDbDate, toDbDate } from '@/lib/dates';
+import { useAuth } from '@/lib/auth';
 import { confirm, toast } from '@/lib/dialogs';
+import { prepareDoc, savePdf, shareDoc } from '@/lib/doc-output';
+import { historyDoc, loadDocContext, prescriptionSummary } from '@/lib/documents';
+import { goBack } from '@/lib/nav';
 import { fmtSize, openPetFile, pickAndUploadPetFile, pickAndUploadPetPhoto } from '@/lib/files';
 import {
   fileCategoryLabel,
@@ -44,6 +49,7 @@ import type {
   PetOwnerHistory,
   PetStatus,
   PetWithClient,
+  Prescription,
   Treatment,
   Vaccination,
 } from '@/lib/types';
@@ -51,7 +57,7 @@ import { useQuery } from '@/lib/use-query';
 import { petDetailOffline } from '@/lib/offline-queries';
 import { latestPerVaccine, vaccineState, vaccineStateTone, vaccineSummary } from '@/lib/vaccines';
 
-type Tab = 'historia' | 'tratamientos' | 'vacunas' | 'estudios' | 'turnos' | 'duenos';
+type Tab = 'historia' | 'recetas' | 'tratamientos' | 'vacunas' | 'estudios' | 'turnos' | 'duenos';
 
 type Detail = {
   pet: PetWithClient;
@@ -61,6 +67,7 @@ type Detail = {
   files: PetFile[];
   appointments: AppointmentFull[];
   owners: PetOwnerHistory[];
+  prescriptions: Prescription[];
 };
 
 export default function PetProfileScreen() {
@@ -71,10 +78,13 @@ export default function PetProfileScreen() {
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [fileDescription, setFileDescription] = useState('');
   const [studyDate, setStudyDate] = useState('');
+  const [historyBusy, setHistoryBusy] = useState<'pdf' | 'share' | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const { profile } = useAuth();
 
   const { data, loading, error, reload } = useQuery<Detail>(async () => {
-    const [pet, cons, trt, vacs, files, appts, owners] = await Promise.all([
-      supabase.from('pets').select('*, client:clients(id, first_name, last_name, phone)').eq('id', id).single(),
+    const [pet, cons, trt, vacs, files, appts, owners, rx] = await Promise.all([
+      supabase.from('pets').select('*, client:clients(id, first_name, last_name, phone, email, address)').eq('id', id).single(),
       supabase
         .from('consultations')
         .select('*, vet:profiles!consultations_vet_id_fkey(id, first_name, last_name)')
@@ -89,8 +99,16 @@ export default function PetProfileScreen() {
         .select('*, client:clients(id, first_name, last_name)')
         .eq('pet_id', id)
         .order('started_at', { ascending: false }),
+      supabase
+        .from('prescriptions')
+        .select('*')
+        .eq('pet_id', id)
+        .eq('active', true)
+        .order('issued_on', { ascending: false })
+        .order('created_at', { ascending: false }),
     ]);
-    const err = pet.error ?? cons.error ?? trt.error ?? vacs.error ?? files.error ?? appts.error ?? owners.error;
+    const err =
+      pet.error ?? cons.error ?? trt.error ?? vacs.error ?? files.error ?? appts.error ?? owners.error ?? rx.error;
     return {
       error: err,
       data: err
@@ -103,6 +121,7 @@ export default function PetProfileScreen() {
             files: files.data as PetFile[],
             appointments: appts.data as AppointmentFull[],
             owners: owners.data as PetOwnerHistory[],
+            prescriptions: rx.data as Prescription[],
           },
     };
   }, [id], 'mascota', (m) => petDetailOffline(m, id));
@@ -161,10 +180,86 @@ export default function PetProfileScreen() {
     if (err) toast.error('No se pudo abrir el archivo', err);
   }
 
+  /** Historia clínica completa en PDF: descargar (un clic) o compartir. */
+  async function exportHistory(mode: 'pdf' | 'share') {
+    if (!data || !profile) return;
+    setHistoryBusy(mode);
+    try {
+      const ctx = await loadDocContext(profile);
+      const doc = await prepareDoc(historyDoc(data, ctx));
+      if (mode === 'pdf') {
+        await savePdf(doc);
+        if (Platform.OS === 'web') toast.success('Historia clínica descargada', `${doc.spec.fileName}.pdf`);
+      } else {
+        const result = await shareDoc(doc, {
+          as: 'pdf',
+          phone: null,
+          message: `Te comparto la historia clínica de ${data.pet.name}.`,
+        });
+        if (result === 'downloaded')
+          toast.info('Se abrió WhatsApp', 'El PDF se descargó: elegí el contacto y adjuntalo con el clip 📎.');
+      }
+    } catch (e) {
+      toast.error('No se pudo generar la historia clínica', e instanceof Error ? e.message : undefined);
+    } finally {
+      setHistoryBusy(null);
+    }
+  }
+
+  async function removeFile(file: PetFile) {
+    const ok = await confirm(
+      'Eliminar estudio',
+      `Se va a eliminar el archivo "${file.file_name}" de la ficha. El resto de la historia clínica no cambia.`,
+      { okText: 'Confirmar eliminación', cancelText: 'Cancelar', danger: true },
+    );
+    if (!ok) return;
+    const { error: err } = await supabase.from('pet_files').update({ active: false }).eq('id', file.id);
+    if (err) toast.error('No se pudo eliminar el archivo', err.message);
+    else toast.success('Estudio eliminado', file.file_name);
+    reload();
+  }
+
+  async function removePet() {
+    if (!data) return;
+    const { pet: p, consultations: c, treatments: t, files: f, vaccinations: v, prescriptions: rx } = data;
+    const records = [
+      c.length ? `${c.length} consulta${c.length > 1 ? 's' : ''}` : null,
+      t.length ? `${t.length} tratamiento${t.length > 1 ? 's' : ''}` : null,
+      v.length ? `${v.length} vacuna${v.length > 1 ? 's' : ''}` : null,
+      f.length ? `${f.length} estudio${f.length > 1 ? 's' : ''}` : null,
+      rx.length ? `${rx.length} receta${rx.length > 1 ? 's u órdenes' : ' u orden'}` : null,
+    ].filter(Boolean);
+    const owner = p.client ? `${p.client.first_name} ${p.client.last_name}` : null;
+    const ok = await confirm(
+      `Eliminar a ${p.name}`,
+      [
+        `${p.name} se va a quitar del sistema: deja de aparecer en las listas, en el buscador y en la agenda.`,
+        owner ? `${owner} y sus otras mascotas no cambian.` : null,
+        records.length
+          ? `Atención: tiene ${records.join(', ')}, que también van a dejar de verse. Si la mascota es real y solo dejó de venir, usá el estado "Inactiva".`
+          : null,
+        'Usalo para mascotas cargadas por error o duplicadas.',
+      ]
+        .filter(Boolean)
+        .join('\n\n'),
+      { okText: 'Confirmar eliminación', cancelText: 'Cancelar', danger: true },
+    );
+    if (!ok) return;
+    setDeleting(true);
+    const { data: cancelled, error: err } = await supabase.rpc('delete_pet', { p_pet_id: p.id });
+    setDeleting(false);
+    if (err) return toast.error('No se pudo eliminar la mascota', err.message);
+    toast.success(
+      `${p.name} se eliminó del sistema`,
+      cancelled ? `Se cancelaron ${cancelled} turno${cancelled > 1 ? 's' : ''} pendiente${cancelled > 1 ? 's' : ''}.` : undefined,
+    );
+    goBack('/mascotas');
+  }
+
   if (loading && !data) return <Screen title="Mascota" back loading />;
   if (error || !data) return <Screen title="Mascota" back><ErrorBox message={error ?? 'No encontrada'} /></Screen>;
 
-  const { pet, consultations, treatments, vaccinations, files, appointments, owners } = data;
+  const { pet, consultations, treatments, vaccinations, files, appointments, owners, prescriptions } = data;
   const st = petStatus[pet.status];
   const deceased = pet.status === 'fallecida';
   const nextAppt = [...appointments]
@@ -174,6 +269,7 @@ export default function PetProfileScreen() {
 
   const tabs: { value: Tab; label: string }[] = [
     { value: 'historia', label: `Historia clínica (${consultations.length})` },
+    { value: 'recetas', label: `Recetas y órdenes (${prescriptions.length})` },
     { value: 'tratamientos', label: `Tratamientos (${treatments.length})` },
     { value: 'vacunas', label: `Vacunas (${vaccinations.length})` },
     { value: 'estudios', label: `Estudios (${files.length})` },
@@ -182,7 +278,30 @@ export default function PetProfileScreen() {
   ];
 
   return (
-    <Screen title={pet.name} subtitle="Perfil de mascota" back>
+    <Screen
+      title={pet.name}
+      subtitle="Perfil de mascota"
+      back
+      actions={
+        <>
+          <Button
+            title="Imprimir historial clínico"
+            icon="printer-outline"
+            onPress={() => exportHistory('pdf')}
+            loading={historyBusy === 'pdf'}
+            disabled={!!historyBusy}
+          />
+          <Button
+            title="Compartir"
+            icon="share-variant-outline"
+            variant="secondary"
+            onPress={() => exportHistory('share')}
+            loading={historyBusy === 'share'}
+            disabled={!!historyBusy}
+          />
+        </>
+      }
+    >
       {/* Encabezado */}
       <Card style={{ gap: space.lg }}>
         <Row wrap gap={space.lg} style={{ alignItems: 'flex-start' }}>
@@ -240,6 +359,18 @@ export default function PetProfileScreen() {
                   variant="secondary"
                   onPress={() => router.push({ pathname: '/turnos/form', params: { petId: id } })}
                 />
+                <Button
+                  title="Receta"
+                  icon="prescription"
+                  variant="secondary"
+                  onPress={() => router.push({ pathname: '/recetas/form', params: { petId: id, kind: 'receta' } })}
+                />
+                <Button
+                  title="Orden de estudios"
+                  icon="file-document-edit-outline"
+                  variant="secondary"
+                  onPress={() => router.push({ pathname: '/recetas/form', params: { petId: id, kind: 'orden' } })}
+                />
               </Row>
             )}
             <Pressable
@@ -296,6 +427,15 @@ export default function PetProfileScreen() {
             ]}
           />
         </View>
+        <Button
+          title="Eliminar mascota"
+          icon="trash-can-outline"
+          variant="danger"
+          small
+          onPress={removePet}
+          loading={deleting}
+          style={{ alignSelf: 'flex-end' }}
+        />
       </Card>
 
       <Segmented value={tab} onChange={setTab} options={tabs} />
@@ -312,6 +452,44 @@ export default function PetProfileScreen() {
             <ConsultationCard key={c.id} c={c} petId={id} treatments={treatments.filter((t) => t.consultation_id === c.id)} files={files.filter((f) => f.consultation_id === c.id)} onOpenFile={open} />
           ))}
         </View>
+      )}
+
+      {/* Recetas y órdenes */}
+      {tab === 'recetas' && (
+        <Card style={{ gap: space.sm }}>
+          <SectionTitle
+            title="Recetas y órdenes de estudios"
+            action={
+              <Row wrap gap={space.xs}>
+                <Button
+                  title="Receta"
+                  icon="plus"
+                  variant="ghost"
+                  small
+                  onPress={() => router.push({ pathname: '/recetas/form', params: { petId: id, kind: 'receta' } })}
+                />
+                <Button
+                  title="Orden"
+                  icon="plus"
+                  variant="ghost"
+                  small
+                  onPress={() => router.push({ pathname: '/recetas/form', params: { petId: id, kind: 'orden' } })}
+                />
+              </Row>
+            }
+          />
+          {prescriptions.length === 0 ? <EmptyState icon="prescription" text="Todavía no hay recetas ni órdenes." /> : null}
+          {prescriptions.map((p) => (
+            <ListItem
+              key={p.id}
+              left={<Avatar icon={p.kind === 'receta' ? 'prescription' : 'file-document-edit-outline'} size={36} />}
+              title={`${p.kind === 'receta' ? 'Receta' : 'Orden de estudios'} · ${fmtDate(p.issued_on)}`}
+              subtitle={[prescriptionSummary(p), p.diagnosis].filter(Boolean).join(' · ')}
+              right={<Icon name="chevron-right" />}
+              onPress={() => router.push(`/recetas/${p.id}`)}
+            />
+          ))}
+        </Card>
       )}
 
       {/* Tratamientos */}
@@ -386,7 +564,7 @@ export default function PetProfileScreen() {
           </View>
           {files.length === 0 ? <EmptyState icon="file-document-outline" text="Sin estudios cargados." /> : null}
           {files.map((f) => (
-            <FileLine key={f.id} f={f} onPress={() => open(f)} />
+            <FileLine key={f.id} f={f} onPress={() => open(f)} onDelete={() => removeFile(f)} />
           ))}
         </Card>
       )}
@@ -410,7 +588,7 @@ export default function PetProfileScreen() {
             <ListItem
               key={o.id}
               left={<Avatar icon={o.client ? 'account' : 'home-heart'} size={36} />}
-              title={o.client ? `${o.client.first_name} ${o.client.last_name}` : 'Sin dueño'}
+              title={o.client ? `${o.client.first_name} ${o.client.last_name}` : o.client_id ? 'Cliente eliminado' : 'Sin dueño'}
               subtitle={`Desde ${fmtDate(new Date(o.started_at))}${o.ended_at ? ` hasta ${fmtDate(new Date(o.ended_at))}` : ' · actual'}`}
               onPress={o.client ? () => router.push(`/clientes/${o.client!.id}`) : undefined}
             />
@@ -472,6 +650,20 @@ function ConsultationCard({
             variant="ghost"
             small
             onPress={() => router.push({ pathname: '/tratamientos/form', params: { petId, consultationId: c.id } })}
+          />
+          <Button
+            title="Receta"
+            icon="prescription"
+            variant="ghost"
+            small
+            onPress={() => router.push({ pathname: '/recetas/form', params: { petId, consultationId: c.id, kind: 'receta' } })}
+          />
+          <Button
+            title="Orden"
+            icon="file-document-edit-outline"
+            variant="ghost"
+            small
+            onPress={() => router.push({ pathname: '/recetas/form', params: { petId, consultationId: c.id, kind: 'orden' } })}
           />
           <Button
             title="Editar"
@@ -553,7 +745,7 @@ function TreatmentLine({ t }: { t: Treatment }) {
   );
 }
 
-function FileLine({ f, onPress }: { f: PetFile; onPress: () => void }) {
+function FileLine({ f, onPress, onDelete }: { f: PetFile; onPress: () => void; onDelete?: () => void }) {
   const isImage = f.mime_type?.startsWith('image/');
   const isPdf = f.mime_type === 'application/pdf';
   return (
@@ -568,7 +760,12 @@ function FileLine({ f, onPress }: { f: PetFile; onPress: () => void }) {
       subtitle={[fileCategoryLabel[f.category], f.study_date ? `Estudio del ${fmtDate(f.study_date)}` : `Subido el ${fmtDate(new Date(f.created_at))}`, fmtSize(f.size_bytes), f.description]
         .filter(Boolean)
         .join(' · ')}
-      right={<Icon name="open-in-new" />}
+      right={
+        <Row gap={space.xs}>
+          <Icon name="open-in-new" />
+          {onDelete ? <IconButton icon="trash-can-outline" label="Eliminar estudio" onPress={onDelete} /> : null}
+        </Row>
+      }
       onPress={onPress}
     />
   );
