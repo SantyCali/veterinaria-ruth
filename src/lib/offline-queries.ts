@@ -46,7 +46,7 @@ function joins(m: Mirror) {
   const profiles = index(m.profiles);
   const clientLite = (id: string | null) => {
     const c = id ? clients.get(id) : undefined;
-    return c ? { id: c.id, first_name: c.first_name, last_name: c.last_name, phone: c.phone, email: c.email } : null;
+    return c ? { id: c.id, first_name: c.first_name, last_name: c.last_name, phone: c.phone, email: c.email, address: c.address } : null;
   };
   const vetLite = (id: string | null) => {
     const p = id ? profiles.get(id) : undefined;
@@ -193,6 +193,9 @@ export function petDetailOffline(m: Mirror, id: string) {
       .filter((o) => o.pet_id === id)
       .sort(byDesc((o) => o.started_at))
       .map((o): PetOwnerHistory => ({ ...o, client: j.clientLite(o.client_id) })),
+    prescriptions: (m.prescriptions ?? [])
+      .filter((p) => p.pet_id === id && p.active)
+      .sort(byDesc((p) => p.issued_on + p.created_at)),
   };
 }
 

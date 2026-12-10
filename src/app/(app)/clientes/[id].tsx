@@ -26,6 +26,7 @@ import { clientStatus, petStatus, speciesLabel } from '@/lib/labels';
 import { supabase } from '@/lib/supabase';
 import { colors, space } from '@/lib/theme';
 import type { AppointmentFull, Client, Pet } from '@/lib/types';
+import { goBack } from '@/lib/nav';
 import { useQuery } from '@/lib/use-query';
 import { clientDetailOffline } from '@/lib/offline-queries';
 import { openWhatsApp } from '@/lib/whatsapp';
@@ -74,6 +75,39 @@ export default function ClientDetailScreen() {
     reload();
   }
 
+  async function remove() {
+    if (!data) return;
+    const { client: c, pets: list } = data;
+    const name = `${c.first_name} ${c.last_name}`;
+    const petsText = list.length
+      ? `Tiene ${list.length} mascota${list.length > 1 ? 's' : ''} a su nombre (${list.map((x) => x.name).join(', ')}): ` +
+        `${list.length > 1 ? 'van a quedar' : 'va a quedar'} sin dueño, con toda su historia clínica intacta. ` +
+        'Después se les puede asignar otro dueño.'
+      : null;
+    const ok = await confirm(
+      `Eliminar a ${name}`,
+      [
+        `${name} se va a quitar del sistema: deja de aparecer en la lista de clientes y en el buscador.`,
+        petsText,
+        'Los turnos pasados conservan quién trajo a la mascota ese día.',
+        'Usalo para clientes cargados por error o duplicados. Si el cliente solo dejó de venir, usá "Desactivar".',
+      ]
+        .filter(Boolean)
+        .join('\n\n'),
+      { okText: 'Confirmar eliminación', cancelText: 'Cancelar', danger: true },
+    );
+    if (!ok) return;
+    setBusy(true);
+    const { data: released, error: err } = await supabase.rpc('delete_client', { p_client_id: c.id });
+    setBusy(false);
+    if (err) return toast.error('No se pudo eliminar el cliente', err.message);
+    toast.success(
+      `${name} se eliminó del sistema`,
+      released ? `${released} mascota${released > 1 ? 's quedaron' : ' quedó'} sin dueño.` : undefined,
+    );
+    goBack('/clientes');
+  }
+
   if (loading && !data) return <Screen title="Cliente" back loading />;
   if (error || !data) return <Screen title="Cliente" back><ErrorBox message={error ?? 'No encontrado'} /></Screen>;
 
@@ -105,6 +139,7 @@ export default function ClientDetailScreen() {
             loading={busy}
             onPress={toggleActive}
           />
+          <Button title="Eliminar" icon="trash-can-outline" variant="danger" small loading={busy} onPress={remove} />
         </>
       }
     >

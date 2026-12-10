@@ -37,6 +37,25 @@ export type Profile = {
   role: UserRole;
   active: boolean;
   created_at: string;
+  clinic_id?: string;
+  /** Matrícula, ej. "MP 3452". Sale en recetas y órdenes. */
+  license_number?: string | null;
+  /** Título y especialidad, en una o varias líneas. */
+  professional_title?: string | null;
+  /** Imagen de la firma en el bucket privado clinic-assets. */
+  signature_path?: string | null;
+};
+
+/** Datos de la veterinaria para el encabezado y el pie de los documentos. */
+export type Clinic = {
+  id: string;
+  name: string;
+  address: string | null;
+  phone: string | null;
+  whatsapp: string | null;
+  email: string | null;
+  instagram: string | null;
+  logo_path: string | null;
 };
 
 export type Client = {
@@ -90,7 +109,9 @@ export type VaccinationWithPet = Vaccination & {
 };
 
 export type PetWithClient = Pet & {
-  client: Pick<Client, 'id' | 'first_name' | 'last_name' | 'phone'> | null;
+  client:
+    | (Pick<Client, 'id' | 'first_name' | 'last_name' | 'phone'> & Partial<Pick<Client, 'email' | 'address'>>)
+    | null;
 };
 
 export type PetOwnerHistory = {
@@ -189,6 +210,41 @@ export type DailyNote = {
   note_date: string;
   content: string;
   /** false = borrada desde la app (baja lógica). */
+  active: boolean;
+  created_at: string;
+};
+
+export type PrescriptionKind = 'receta' | 'orden';
+export type StudyType = 'ecografia' | 'radiografia' | 'laboratorio' | 'otro';
+
+/** Un medicamento de una receta. */
+export type DrugItem = {
+  drug: string;
+  dose?: string;
+  frequency?: string;
+  duration?: string;
+  instructions?: string;
+};
+
+/** Un estudio pedido en una orden. */
+export type StudyItem = {
+  study_type: StudyType;
+  study: string;
+  region?: string;
+};
+
+export type Prescription = {
+  id: string;
+  pet_id: string;
+  consultation_id: string | null;
+  vet_id: string | null;
+  kind: PrescriptionKind;
+  issued_on: string;
+  /** Receta: diagnóstico. Orden: motivo de la solicitud. */
+  diagnosis: string | null;
+  items: (DrugItem | StudyItem)[];
+  /** Receta: observaciones y recomendaciones. Orden: observaciones clínicas. */
+  notes: string | null;
   active: boolean;
   created_at: string;
 };
